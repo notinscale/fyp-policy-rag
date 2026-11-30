@@ -1,0 +1,9 @@
+{
+  "name": "fyp-policy-rag-frontend",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Not implemented. This prototype is the Python retrieval API only. A React chat UI is future work.",
+  "scripts": {
+    "start": "node -e \"console.log('The React frontend is not part of this prototype. See README.md and run: uvicorn backend.main:app --reload')\""
+  }
+}
