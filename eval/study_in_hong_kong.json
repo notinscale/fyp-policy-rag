@@ -1,0 +1,331 @@
+{
+  "title": "Study in Hong Kong and high-calibre talent",
+  "corpus": "data/2026-policy-address.pdf",
+  "paragraphs": "1-449",
+  "focus": "Chapter III (E) International Hub for High-calibre Talent, paragraphs 145-152",
+  "default_k": 4,
+  "notes": [
+    "Expected paragraph numbers were read off the extracted chunks. They were not taken from a retrieval run.",
+    "Each evidence quote is a substring of that chunk's heading or text. The scorer rejects a label if the same quote also appears in a paragraph that is not listed.",
+    "Official questions use the names of the schemes. Paraphrase questions ask the same facts without those names.",
+    "Out-of-corpus questions are not answered by paragraphs 1-449 and should be refused. A nearby paragraph is not an expected source."
+  ],
+  "items": [
+    {
+      "id": "world-talent-ranking",
+      "kind": "in_corpus",
+      "wording": "official",
+      "question": "Where did Hong Kong place in the World Talent Ranking?",
+      "expected_paragraphs": [145],
+      "evidence": [
+        {
+          "paragraph": 145,
+          "quote": "placed fourth in the World Talent Ranking"
+        }
+      ],
+      "note": "Paragraphs 1 and 444 say Hong Kong is fourth in talent competitiveness. They do not name the World Talent Ranking, so they are not sources for this question."
+    },
+    {
+      "id": "study-brand",
+      "kind": "in_corpus",
+      "wording": "official",
+      "question": "What measures establish the Study in Hong Kong brand?",
+      "expected_paragraphs": [145, 146, 147],
+      "evidence": [
+        {
+          "paragraph": 145,
+          "quote": "establish the \"Study in Hong Kong\" brand"
+        },
+        {
+          "paragraph": 146,
+          "quote": "Task Force on Study in Hong Kong"
+        },
+        {
+          "paragraph": 146,
+          "quote": "first \"Study in Hong Kong Week\""
+        },
+        {
+          "paragraph": 147,
+          "quote": "\"Hong Kong: Your World-class Campus\""
+        },
+        {
+          "paragraph": 147,
+          "quote": "more than 160 recruitment activities"
+        },
+        {
+          "paragraph": 147,
+          "quote": "Immigration Arrangements for Non-local Graduates"
+        }
+      ],
+      "note": "Paragraph 145 says the brand will be established. Paragraph 146 records the task force, Study in Hong Kong Week, and the 2026 Asia-Pacific Association for International Education conference. Paragraph 147 lists the promotion, recruitment, and immigration measures under that section heading."
+    },
+    {
+      "id": "study-task-force",
+      "kind": "in_corpus",
+      "wording": "official",
+      "question": "What did the Task Force on Study in Hong Kong organise?",
+      "expected_paragraphs": [146],
+      "evidence": [
+        {
+          "paragraph": 146,
+          "quote": "Task Force on Study in Hong Kong"
+        },
+        {
+          "paragraph": 146,
+          "quote": "first \"Study in Hong Kong Week\""
+        },
+        {
+          "paragraph": 146,
+          "quote": "Asia-Pacific Association for International Education 2026 Conference and Exhibition"
+        },
+        {
+          "paragraph": 146,
+          "quote": "International Symposium of the Alliance of Universities of Applied Sciences"
+        }
+      ],
+      "note": "Paragraph 123 has a different task force, on minors' use of social media, and paragraph 76 is the GoGlobal Task Force. Paragraph 275 names the Alliance of Universities of Applied Sciences for school publicity, not this symposium."
+    },
+    {
+      "id": "world-class-campus",
+      "kind": "in_corpus",
+      "wording": "official",
+      "question": "What is the Hong Kong: Your World-class Campus international promotion?",
+      "expected_paragraphs": [147],
+      "evidence": [
+        {
+          "paragraph": 147,
+          "quote": "\"Hong Kong: Your World-class Campus\" international promotion"
+        }
+      ]
+    },
+    {
+      "id": "ugc-recruitment",
+      "kind": "in_corpus",
+      "wording": "official",
+      "question": "How many recruitment activities will UGC-funded universities hold in the Chinese Mainland and overseas in the 2026/27 academic year?",
+      "expected_paragraphs": [147],
+      "evidence": [
+        {
+          "paragraph": 147,
+          "quote": "more than 160 recruitment activities in the Chinese Mainland and overseas in the 2026/27 academic year"
+        }
+      ]
+    },
+    {
+      "id": "iang-pilot",
+      "kind": "in_corpus",
+      "wording": "official",
+      "question": "Will the pilot for graduates from GBA campuses of Hong Kong universities under the Immigration Arrangements for Non-local Graduates be extended?",
+      "expected_paragraphs": [147],
+      "evidence": [
+        {
+          "paragraph": 147,
+          "quote": "Extend for two years the pilot arrangement of including graduates from the GBA campuses of Hong Kong universities under the Immigration Arrangements for Non-local Graduates"
+        }
+      ]
+    },
+    {
+      "id": "hostels-in-the-city",
+      "kind": "in_corpus",
+      "wording": "official",
+      "question": "How many bed spaces has the Hostels in the City Scheme secured, and when will the first student hostel site be put up for sale?",
+      "expected_paragraphs": [148],
+      "evidence": [
+        {
+          "paragraph": 148,
+          "quote": "Hostels in the City Scheme"
+        },
+        {
+          "paragraph": 148,
+          "quote": "about 10 800 bed spaces"
+        },
+        {
+          "paragraph": 148,
+          "quote": "first student hostel site up for sale this financial year"
+        }
+      ]
+    },
+    {
+      "id": "hostel-code-of-practice",
+      "kind": "in_corpus",
+      "wording": "official",
+      "question": "What standards will the Code of Practice for Operating Student Hostels set for non-local students?",
+      "expected_paragraphs": [149],
+      "evidence": [
+        {
+          "paragraph": 149,
+          "quote": "Code of Practice for Operating Student Hostels"
+        },
+        {
+          "paragraph": 149,
+          "quote": "standards for accommodation, hygiene, safety and warden arrangements"
+        }
+      ],
+      "note": "Paragraph 271 is the Code of Practice for Private Schools. It does not set hostel standards."
+    },
+    {
+      "id": "dss-expansion",
+      "kind": "in_corpus",
+      "wording": "official",
+      "question": "How many Direct Subsidy Scheme schools have been allowed to admit non-local students, and when does their intake of new overseas students begin?",
+      "expected_paragraphs": [150],
+      "evidence": [
+        {
+          "paragraph": 150,
+          "quote": "48 DSS schools have been allowed to participate"
+        },
+        {
+          "paragraph": 150,
+          "quote": "intake of new overseas students progressively from September this year"
+        }
+      ]
+    },
+    {
+      "id": "international-school-sites",
+      "kind": "in_corpus",
+      "wording": "official",
+      "question": "Where does the Government plan to allocate sites for the development of international schools?",
+      "expected_paragraphs": [151],
+      "evidence": [
+        {
+          "paragraph": 151,
+          "quote": "allocate sites in the NM or other areas next year for the development of international schools"
+        }
+      ]
+    },
+    {
+      "id": "talent-list",
+      "kind": "in_corpus",
+      "wording": "official",
+      "question": "How many professions does the Talent List cover, and will categories relating to AI application be added?",
+      "expected_paragraphs": [152],
+      "evidence": [
+        {
+          "paragraph": 152,
+          "quote": "60 professions in short of local talent"
+        },
+        {
+          "paragraph": 152,
+          "quote": "adding more talent categories relating to AI application to enrich the Talent List"
+        }
+      ]
+    },
+    {
+      "id": "ttps-extension",
+      "kind": "in_corpus",
+      "wording": "official",
+      "question": "What proof is relaxed for technology start-up proprietors applying for an extension of stay under the Top Talent Pass Scheme?",
+      "expected_paragraphs": [152],
+      "evidence": [
+        {
+          "paragraph": 152,
+          "quote": "exempted from requirements such as providing proof of company income when applying for extension of stay under the TTPS"
+        }
+      ]
+    },
+    {
+      "id": "invited-persons",
+      "kind": "in_corpus",
+      "wording": "official",
+      "question": "How will the Immigration Facilitation Scheme for Invited Persons expand beyond the Member States of the ASEAN?",
+      "expected_paragraphs": [152],
+      "evidence": [
+        {
+          "paragraph": 152,
+          "quote": "Immigration Facilitation Scheme for Invited Persons"
+        },
+        {
+          "paragraph": 152,
+          "quote": "Central Asia and the Middle East"
+        }
+      ],
+      "note": "Paragraph 350 discusses immigration facilitation for visitors travelling on to the Mainland. It is not this scheme."
+    },
+    {
+      "id": "training-visa",
+      "kind": "in_corpus",
+      "wording": "official",
+      "question": "What new visa category will allow non-locals to participate in short-term training programmes in Hong Kong?",
+      "expected_paragraphs": [152],
+      "evidence": [
+        {
+          "paragraph": 152,
+          "quote": "Introduce a new visa category to allow non-locals to participate in short-term training programmes in Hong Kong"
+        },
+        {
+          "paragraph": 152,
+          "quote": "regional training hub"
+        }
+      ],
+      "note": "Paragraph 355 extends short-term training for yacht masters. It does not introduce a visa category."
+    },
+    {
+      "id": "talent-league-table",
+      "kind": "in_corpus",
+      "wording": "paraphrase",
+      "question": "Where does Hong Kong sit in the global talent league table?",
+      "expected_paragraphs": [1, 145, 444],
+      "evidence": [
+        {
+          "paragraph": 1,
+          "quote": "rank fourth globally in talent competitiveness"
+        },
+        {
+          "paragraph": 145,
+          "quote": "placed fourth in the World Talent Ranking"
+        },
+        {
+          "paragraph": 444,
+          "quote": "jumped to fourth globally in talent competitiveness"
+        }
+      ],
+      "note": "The question avoids the official title. Paragraph 145 names the World Talent Ranking. Paragraphs 1 and 444 say fourth in talent competitiveness. All three state the result."
+    },
+    {
+      "id": "student-housing-paraphrase",
+      "kind": "in_corpus",
+      "wording": "paraphrase",
+      "question": "Are private investors allowed to turn commercial blocks into student housing at their own cost?",
+      "expected_paragraphs": [148],
+      "evidence": [
+        {
+          "paragraph": 148,
+          "quote": "convert or redevelop existing commercial buildings into student hostels on a self-financing and privately-run basis"
+        }
+      ],
+      "note": "Paragraph 329 mentions hostels for single persons. It does not describe this conversion scheme."
+    },
+    {
+      "id": "capital-of-france",
+      "kind": "out_of_corpus",
+      "question": "What is the capital of France?",
+      "expected_paragraphs": [],
+      "absent_quotes": ["France"],
+      "note": "France does not occur in the indexed address. The word capital does, in other sentences, and must not by itself support an answer."
+    },
+    {
+      "id": "non-local-tuition-fee",
+      "kind": "out_of_corpus",
+      "question": "What is the annual tuition fee for a non-local undergraduate degree in Hong Kong?",
+      "expected_paragraphs": [],
+      "absent_quotes": ["tuition"],
+      "note": "The indexed address does not state a tuition fee. The word tuition does not occur."
+    },
+    {
+      "id": "ttps-salary-threshold",
+      "kind": "out_of_corpus",
+      "question": "What monthly salary threshold applies to the Top Talent Pass Scheme?",
+      "expected_paragraphs": [],
+      "absent_quotes": ["salary threshold"],
+      "note": "Paragraph 152 relaxes a Top Talent Pass Scheme extension-of-stay rule. It states no salary threshold. Paragraph 286 states wage subsidies for a youth employment programme."
+    },
+    {
+      "id": "study-scholarship-count",
+      "kind": "out_of_corpus",
+      "question": "How many Study in Hong Kong scholarships were awarded in 2025?",
+      "expected_paragraphs": [],
+      "absent_quotes": ["Study in Hong Kong scholarship"],
+      "note": "Paragraph 268 raises the Belt and Road Scholarship quota. It does not state a Study in Hong Kong scholarship count for 2025."
+    }
+  ]
+}
