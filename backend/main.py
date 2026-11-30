@@ -1,0 +1,128 @@
+"""Thin FastAPI prototype for Policy Address retrieval.
+
+This is not a finished backend. It returns retrieved paragraphs and citations,
+and calls gpt-4o-mini only when OPENAI_API_KEY is set. If the retrieved
+paragraphs do not support an answer, the response refuses instead of guessing.
+
+Run from the repository root:
+
+    uvicorn backend.main:app --reload
+"""
+
+from __future__ import annotations
+
+import sys
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+from backend.rag.answer import answer_question, llm_available, llm_model_name
+from backend.rag.embeddings import embedding_model_name, resolve_provider
+from backend.rag.store import build_index, retrieve
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    build_index()
+    yield
+
+
+app = FastAPI(
+    title="2026 Policy Address RAG prototype",
+    version="0.1.0",
+    description=(
+        "Prototype retrieval over the Chief Executive's 2026 Policy Address. "
+        "Answers are grounded in retrieved paragraphs or refused."
+    ),
+    lifespan=_lifespan,
+)
+
+
+class QueryRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=2000)
+    k: int = Field(4, ge=1, le=8)
+
+
+class ChunkResponse(BaseModel):
+    paragraph: int
+    citation: str
+    chapter: str
+    section: str
+    heading: str
+    text: str
+    distance: float
+    cosine: float
+    keyword_overlap: float
+    supports_answer: bool
+
+
+class QueryResponse(BaseModel):
+    query: str
+    answer: str
+    refused: bool
+    answer_mode: str
+    embedding_provider: str
+    embedding_model: str
+    llm_model: str | None
+    citations: list[str]
+    chunks: list[ChunkResponse]
+
+
+@app.get("/health")
+def health() -> dict:
+    provider = resolve_provider()
+    return {
+        "status": "ok",
+        "corpus": "Chief Executive's 2026 Policy Address, paragraphs 1-449",
+        "embedding_provider": provider,
+        "embedding_model": embedding_model_name(provider),
+        "llm_available": llm_available(),
+        "llm_model": llm_model_name() if llm_available() else None,
+    }
+
+
+@app.post("/query", response_model=QueryResponse)
+def query(body: QueryRequest) -> QueryResponse:
+    try:
+        hits = retrieve(body.query, k=body.k)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    result = answer_question(body.query, hits)
+    provider = resolve_provider()
+    citations = []
+    if not result["refused"]:
+        citations = [hit.chunk.citation for hit in hits if hit.supports_answer]
+    return QueryResponse(
+        query=body.query.strip(),
+        answer=result["answer"],
+        refused=result["refused"],
+        answer_mode=result["answer_mode"],
+        embedding_provider=provider,
+        embedding_model=embedding_model_name(provider),
+        llm_model=result["llm_model"],
+        citations=citations,
+        chunks=[
+            ChunkResponse(
+                paragraph=hit.chunk.paragraph,
+                citation=hit.chunk.citation,
+                chapter=hit.chunk.chapter,
+                section=hit.chunk.section,
+                heading=hit.chunk.heading,
+                text=hit.chunk.text,
+                distance=round(hit.distance, 4),
+                cosine=round(hit.cosine, 4),
+                keyword_overlap=round(hit.lexical, 4),
+                supports_answer=hit.supports_answer,
+            )
+            for hit in hits
+        ],
+    )
