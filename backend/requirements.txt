@@ -6,4 +6,4 @@ faiss-cpu==1.16.0
 numpy==2.5.5
 langchain==1.5.2
 langchain-community==0.4.2
-langchain-openai==1.8.5
+google-genai==3.6.1

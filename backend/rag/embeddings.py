@@ -1,7 +1,10 @@
 """Embedding providers.
 
-OpenAI `text-embedding-3-small` is used when a key is configured.
-Otherwise a deterministic hashed n-gram embedding runs offline. It matches
+``gemini-embedding-2`` is used when ``GEMINI_API_KEY`` is set. It is Google's
+current Gemini embeddings model. ``gemini-4-hydrogen`` is not an embedding
+model and is never called from here.
+
+With no key, a deterministic hashed n-gram embedding runs offline. It matches
 shared wording, not paraphrases. It is a fallback so the prototype still
 retrieves without an API key, not a substitute semantic model.
 """
@@ -15,7 +18,7 @@ import warnings
 
 from langchain_core.embeddings import Embeddings
 
-from backend.rag.config import env
+from backend.rag.config import env, gemini_client
 
 warnings.filterwarnings(
     "ignore",
@@ -26,41 +29,155 @@ warnings.filterwarnings(
 LOCAL_DIM = 384
 LOCAL_MODEL_NAME = f"hashed-ngram-{LOCAL_DIM}"
 
+# Stable id from the Gemini API embeddings guide. 768 is one of the sizes
+# that guide recommends (768, 1536, or 3072). Truncated vectors are normalized
+# by the model.
+GEMINI_EMBEDDING_MODEL = "gemini-embedding-2"
+GEMINI_OUTPUT_DIM = 768
+GEMINI_DOCUMENT_TITLE = "2026 Policy Address"
+
+# One Content per passage. A bare list of strings is aggregated into a single
+# vector by gemini-embedding-2, which would collapse the index.
+_EMBED_BATCH = 32
+
+_OPENAI_PROVIDER_ERROR = (
+    "EMBEDDING_PROVIDER=openai is no longer supported. "
+    "Set GEMINI_API_KEY and EMBEDDING_PROVIDER=gemini, or use local."
+)
+
+
+def format_gemini_document(text: str) -> str:
+    """Prefix a passage for asymmetric retrieval.
+
+    ``gemini-embedding-2`` does not accept ``task_type``. The embeddings guide
+    uses ``title: ... | text: ...`` for the document side of question answering.
+    """
+    return f"title: {GEMINI_DOCUMENT_TITLE} | text: {text}"
+
+
+def format_gemini_query(text: str) -> str:
+    """Prefix a question for asymmetric retrieval.
+
+    The embeddings guide uses ``task: question answering | query: ...`` for
+    the query side. The same prefix is not applied to documents.
+    """
+    return f"task: question answering | query: {text}"
+
 
 def resolve_provider() -> str:
     choice = env("EMBEDDING_PROVIDER", "auto").lower() or "auto"
-    has_key = bool(env("OPENAI_API_KEY"))
+    has_key = bool(env("GEMINI_API_KEY"))
     if choice == "auto":
-        return "openai" if has_key else "local"
-    if choice == "openai":
+        return "gemini" if has_key else "local"
+    if choice == "gemini":
         if not has_key:
             raise RuntimeError(
-                "EMBEDDING_PROVIDER=openai but OPENAI_API_KEY is empty. "
+                "EMBEDDING_PROVIDER=gemini but GEMINI_API_KEY is empty. "
                 "Put a key in .env, or set EMBEDDING_PROVIDER=local."
             )
-        return "openai"
+        return "gemini"
     if choice == "local":
         return "local"
-    raise RuntimeError("EMBEDDING_PROVIDER must be auto, openai, or local.")
+    if choice == "openai":
+        raise RuntimeError(_OPENAI_PROVIDER_ERROR)
+    raise RuntimeError("EMBEDDING_PROVIDER must be auto, gemini, or local.")
 
 
 def embedding_model_name(provider: str | None = None) -> str:
     provider = provider or resolve_provider()
-    if provider == "openai":
-        return env("EMBEDDING_MODEL", "text-embedding-3-small") or "text-embedding-3-small"
-    return LOCAL_MODEL_NAME
+    if provider != "gemini":
+        return LOCAL_MODEL_NAME
+    configured = env("EMBEDDING_MODEL", GEMINI_EMBEDDING_MODEL) or GEMINI_EMBEDDING_MODEL
+    if configured != GEMINI_EMBEDDING_MODEL:
+        raise RuntimeError(
+            f"EMBEDDING_MODEL={configured!r} is not supported. "
+            "Paid embeddings use gemini-embedding-2. "
+            "gemini-4-hydrogen is a generative model and cannot embed."
+        )
+    return GEMINI_EMBEDDING_MODEL
+
+
+def index_signature(provider: str | None = None) -> dict:
+    """Fields that decide whether a saved FAISS index can be reused."""
+    provider = provider or resolve_provider()
+    signature = {
+        "provider": provider,
+        "model": embedding_model_name(provider),
+    }
+    if provider == "gemini":
+        signature["dimensions"] = GEMINI_OUTPUT_DIM
+    return signature
 
 
 def build_embeddings(provider: str | None = None) -> Embeddings:
     provider = provider or resolve_provider()
-    if provider == "openai":
-        from langchain_openai import OpenAIEmbeddings
-
-        return OpenAIEmbeddings(
-            model=embedding_model_name("openai"),
-            api_key=env("OPENAI_API_KEY"),
+    if provider == "gemini":
+        return GeminiEmbeddings(
+            model=embedding_model_name("gemini"),
+            api_key=env("GEMINI_API_KEY"),
+            output_dimensionality=GEMINI_OUTPUT_DIM,
         )
     return HashedNgramEmbeddings()
+
+
+class GeminiEmbeddings(Embeddings):
+    """``gemini-embedding-2`` through the Gemini Developer API."""
+
+    def __init__(self, model: str, api_key: str, output_dimensionality: int) -> None:
+        if not api_key:
+            raise RuntimeError(
+                "GEMINI_API_KEY is empty. Put a key in .env, or set EMBEDDING_PROVIDER=local."
+            )
+        self.model = model
+        self.api_key = api_key
+        self.output_dimensionality = output_dimensionality
+        self._client = None
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        return self._embed([format_gemini_document(text) for text in texts])
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._embed([format_gemini_query(text)])[0]
+
+    def _sdk(self):
+        if self._client is None:
+            self._client = gemini_client(self.api_key)
+        return self._client
+
+    def _embed(self, texts: list[str]) -> list[list[float]]:
+        from google.genai import types
+
+        client = self._sdk()
+        vectors: list[list[float]] = []
+        for start in range(0, len(texts), _EMBED_BATCH):
+            batch = texts[start : start + _EMBED_BATCH]
+            contents = [
+                types.Content(parts=[types.Part.from_text(text=text)]) for text in batch
+            ]
+            result = client.models.embed_content(
+                model=self.model,
+                contents=contents,
+                config=types.EmbedContentConfig(
+                    output_dimensionality=self.output_dimensionality
+                ),
+            )
+            embeddings = list(result.embeddings or [])
+            if len(embeddings) != len(batch):
+                raise RuntimeError(
+                    f"{self.model} returned {len(embeddings)} vectors for "
+                    f"{len(batch)} passages. Refusing to build an index from that."
+                )
+            for item in embeddings:
+                values = [float(value) for value in (item.values or [])]
+                if len(values) != self.output_dimensionality:
+                    raise RuntimeError(
+                        f"{self.model} returned {len(values)} dimensions, "
+                        f"expected {self.output_dimensionality}."
+                    )
+                vectors.append(values)
+        return vectors
 
 
 class HashedNgramEmbeddings(Embeddings):

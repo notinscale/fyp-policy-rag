@@ -1,7 +1,7 @@
 """Thin FastAPI prototype for Policy Address retrieval.
 
 This is not a finished backend. It returns retrieved paragraphs and citations,
-and calls gpt-4o-mini only when OPENAI_API_KEY is set. If the retrieved
+and calls gemini-4-hydrogen only when GEMINI_API_KEY is set. If the retrieved
 paragraphs do not support an answer, the response refuses instead of guessing.
 
 Run from the repository root:
