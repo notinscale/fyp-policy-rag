@@ -1,9 +1,24 @@
 {
   "name": "fyp-policy-rag-frontend",
   "private": true,
-  "version": "0.0.0",
-  "description": "Not implemented. This prototype is the Python retrieval API only. A React chat UI is future work.",
+  "version": "0.1.0",
+  "description": "One-page UI for the 2026 Policy Address retrieval prototype.",
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
   "scripts": {
-    "start": "node -e \"console.log('The React frontend is not part of this prototype. See README.md and run: uvicorn backend.main:app --reload')\""
+    "dev": "vite",
+    "start": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.3.0",
+    "vite": "8.4.0"
   }
 }
