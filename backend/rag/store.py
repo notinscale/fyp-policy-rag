@@ -14,7 +14,7 @@ from backend.rag.chunking import PolicyChunk, load_policy_chunks
 from backend.rag.config import INDEX_DIR
 from backend.rag.embeddings import (
     build_embeddings,
-    embedding_model_name,
+    index_signature,
     resolve_provider,
 )
 
@@ -152,8 +152,7 @@ def _support_share(terms: list[str], matched: list[str], frequencies: dict[str, 
 
 def _manifest(provider: str) -> dict:
     return {
-        "provider": provider,
-        "model": embedding_model_name(provider),
+        **index_signature(provider),
         "paragraphs": 449,
         "source": "data/2026-policy-address.pdf",
     }
@@ -321,9 +320,11 @@ def retrieve(query: str, k: int = 4, rebuild: bool = False) -> list[Hit]:
     elif requested:
         supported_numbers = set(requested)
 
-    # OpenAI embeddings can match a paraphrase that shares no content word.
+    # Gemini embeddings can match a paraphrase that shares no content word.
     # The local hashing fallback cannot, so cosine alone is not treated as support.
-    if not supported_numbers and provider == "openai" and chosen and chosen[0].cosine >= 0.42:
+    # 0.42 is the paid-path gate carried over from the previous provider. It is
+    # not a score measured on gemini-embedding-2.
+    if not supported_numbers and provider == "gemini" and chosen and chosen[0].cosine >= 0.42:
         supported_numbers = {
             hit.chunk.paragraph for hit in chosen if hit.cosine >= 0.42
         }
