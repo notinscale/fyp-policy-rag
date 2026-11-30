@@ -20,6 +20,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from backend.rag.answer import answer_question, llm_available, llm_model_name
@@ -41,6 +42,20 @@ app = FastAPI(
         "Answers are grounded in retrieved paragraphs or refused."
     ),
     lifespan=_lifespan,
+)
+
+# The Vite dev server proxies /health and /query, so the usual page is
+# same-origin. These origins cover a page that calls the API by URL.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+        "http://127.0.0.1:4173",
+        "http://localhost:4173",
+    ],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
 
 
