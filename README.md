@@ -10,12 +10,13 @@ This is a November 2026 source drop: a runnable prototype, not a finished system
 - Chunks are embedded and stored in a local FAISS index.
 - `python -m backend.retrieve` prints the top paragraphs for a question.
 - `uvicorn backend.main:app` exposes `GET /health` and `POST /query`. The response includes the paragraphs, a citation such as `2026 Policy Address, paragraph 146`, and either a grounded answer or a refusal.
+- `frontend/` is a one-page UI. It sends the question to `POST /query` and shows the answer with each cited paragraph number and a short excerpt.
 - With no API key, embeddings are an offline hashed n-gram fallback and the "answer" is a quotation from the supporting paragraphs. Nothing is summarised or invented.
 - With `OPENAI_API_KEY` set, embeddings use `text-embedding-3-small` and the answer is drafted by `gpt-4o-mini`. The prompt tells the model to use only the retrieved paragraphs and, otherwise, to say it does not have a concrete answer.
 
 ## What is not done
 
-- No React chat UI. `frontend/package.json` is only a placeholder.
+- The page asks one question at a time. It does not keep a conversation.
 - No RAGAS evaluation, no accuracy or citation-precision score, and no labelled test set. The earlier target of 90% factual accuracy and 95% citation precision has not been measured.
 - No PII stripping, login, or production deployment.
 - No Gemini client.
@@ -35,7 +36,7 @@ backend/rag/store.py       FAISS index and top-k search
 backend/rag/answer.py      quotation, gpt-4o-mini, or refusal
 backend/requirements.txt
 data/2026-policy-address.pdf
-frontend/package.json      not a UI yet
+frontend/                  React page for questions and citations
 .env.example
 ```
 
@@ -112,9 +113,37 @@ The JSON has:
 - `citations` — official paragraph citations used for the answer. Empty when the system refuses
 - `chunks` — the retrieved paragraphs, including `paragraph`, `citation`, `chapter`, `section`, `heading`, `text`, and `supports_answer`
 
-Interactive docs are at `http://127.0.0.1:8000/docs`. There is no web chat page.
+Interactive docs are at `http://127.0.0.1:8000/docs`.
+
+Browser calls from `http://127.0.0.1:5173` and `http://localhost:5173` are allowed, and the same for the Vite preview port 4173. The usual dev setup does not need that: the page is proxied and stays on one origin. See Web page.
 
 On the machine used to build this drop, no OpenAI key was available, so the OpenAI call itself was not executed. The local path above was run, including the self-check and `POST /query`.
+
+## Web page
+
+The UI is a single page. It does not log in, store questions, or call OpenAI or Gemini. With no API key it shows the offline quotation `POST /query` already returns.
+
+Start the API, then the page. The first API start builds the local index, so the status line may take a moment to say the API is online.
+
+```bash
+# terminal 1, repository root, virtualenv active
+uvicorn backend.main:app --reload
+```
+
+```bash
+# terminal 2
+cd frontend
+npm install
+npm run dev
+```
+
+Node.js 20.19+ or 22.12+ is required. Open http://127.0.0.1:5173.
+
+Ask with the button, or with Ctrl+Enter / Cmd+Enter. The examples on the page are `What measures establish the Study in Hong Kong brand?`, `Hostels in the City Scheme`, `Top Talent Pass Scheme for technology start-ups`, and `What is the capital of France?`. A supported question lists each cited paragraph with its number and a short excerpt. The France question shows the refusal and cites nothing.
+
+The dev server forwards `/health` and `/query` to `http://127.0.0.1:8000`. Leave `VITE_API_BASE` unset for that. Set `VITE_API_BASE=http://127.0.0.1:8000` only when the page should call the API by URL. The status line reports whether the API is up, and whether answers are quotations or a configured language model.
+
+`npm run build` writes a static bundle to `frontend/dist`. `npm run preview` serves it at http://127.0.0.1:4173 with the same proxy. The dev server is enough to try the page.
 
 ## How a refusal is decided
 
