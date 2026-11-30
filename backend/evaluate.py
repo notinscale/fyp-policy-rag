@@ -1,8 +1,8 @@
 """Score the Study in Hong Kong gold set against local retrieval.
 
 The run always uses the offline hashed n-gram embeddings. It clears
-OPENAI_API_KEY inside this process so answer generation cannot call a paid
-model. It does not edit .env.
+OPENAI_API_KEY and GEMINI_API_KEY inside this process so answer generation
+cannot call a paid model. It does not edit .env.
 
 From the repository root:
 
@@ -30,9 +30,10 @@ from pathlib import Path
 
 
 def _force_offline() -> None:
-    """Keep this process on the local embedding path."""
+    """Keep this process on the local embedding path without editing .env."""
     os.environ["EMBEDDING_PROVIDER"] = "local"
     os.environ["OPENAI_API_KEY"] = ""
+    os.environ["GEMINI_API_KEY"] = ""
 
 
 _force_offline()
