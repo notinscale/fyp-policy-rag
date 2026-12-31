@@ -1,0 +1,405 @@
+{
+  "llm_provider": "hkbu",
+  "llm_model": "gemini-4-hydrogen",
+  "k": 4,
+  "results": [
+    {
+      "id": "study-brand",
+      "kind": "in_corpus",
+      "question": "What measures establish the Study in Hong Kong brand?",
+      "expected_paragraphs": [
+        145,
+        146,
+        147
+      ],
+      "evidence_quotes": [
+        {
+          "paragraph": 145,
+          "quote": "establish the \"Study in Hong Kong\" brand"
+        },
+        {
+          "paragraph": 146,
+          "quote": "Task Force on Study in Hong Kong"
+        },
+        {
+          "paragraph": 146,
+          "quote": "first \"Study in Hong Kong Week\""
+        },
+        {
+          "paragraph": 147,
+          "quote": "\"Hong Kong: Your World-class Campus\""
+        },
+        {
+          "paragraph": 147,
+          "quote": "more than 160 recruitment activities"
+        },
+        {
+          "paragraph": 147,
+          "quote": "Immigration Arrangements for Non-local Graduates"
+        }
+      ],
+      "rag": {
+        "retrieved_paragraphs": [
+          147,
+          146,
+          145,
+          123
+        ],
+        "cited_paragraphs": [
+          147,
+          146,
+          145
+        ],
+        "expected_cited": true,
+        "refused": false,
+        "answer_mode": "llm",
+        "answer": "To promote post-secondary education, attract outstanding students, and establish the \"Study in Hong Kong\" brand, the following measures are outlined:\n\n* **Task Force and Events:** The EDB has established the Task Force on Study in Hong Kong and organised the first \"Study in Hong Kong Week\", as well as the largest-ever Asia-Pacific Association for International Education 2026 Conference and Exhibition (paragraph 146). The first International Symposium of the Alliance of Universities of Applied Sciences (UAS) was also held to bring global education leaders together to exchange views on critical issues and the latest trends in post-secondary education (paragraph 146).\n* **International Promotion:** Drive the \"Hong Kong: Your World-class Campus\" international promotion and organise exhibitions in target areas, such as countries and regions along the B&R (paragraph 147).\n* **Recruitment Activities:** The University Grants Committee (UGC)-funded universities plan to organise more than 160 recruitment activities in the Chinese Mainland and overseas in the 2026/27 academic year to attract outstanding students from around the world (paragraph 147).\n* **Immigration Arrangements Extension:** Extend for two years the pilot arrangement of including graduates from the GBA campuses of Hong Kong universities under the Immigration Arrangements for Non-local Graduates, enabling more outstanding talent to remain in or come to Hong Kong for employment (paragraph 147).",
+        "citation_verification": {
+          "cited_paragraphs": [
+            146,
+            147
+          ],
+          "invalid_citations": [],
+          "all_citations_valid": true,
+          "has_citations": true
+        },
+        "elapsed_s": 7.49
+      },
+      "baseline": {
+        "answer": "I do not know the concrete measures from Hong Kong's 2026 Policy Address regarding the \"Study in Hong Kong\" brand.",
+        "refused": true,
+        "elapsed_s": 5.43
+      }
+    },
+    {
+      "id": "iang-pilot",
+      "kind": "in_corpus",
+      "question": "Will the pilot for graduates from GBA campuses of Hong Kong universities under the Immigration Arrangements for Non-local Graduates be extended?",
+      "expected_paragraphs": [
+        147
+      ],
+      "evidence_quotes": [
+        {
+          "paragraph": 147,
+          "quote": "Extend for two years the pilot arrangement of including graduates from the GBA campuses of Hong Kong universities under the Immigration Arrangements for Non-local Graduates"
+        }
+      ],
+      "rag": {
+        "retrieved_paragraphs": [
+          147,
+          152,
+          188,
+          33
+        ],
+        "cited_paragraphs": [
+          147
+        ],
+        "expected_cited": true,
+        "refused": false,
+        "answer_mode": "llm",
+        "answer": "Yes, the pilot arrangement of including graduates from the GBA campuses of Hong Kong universities under the Immigration Arrangements for Non-local Graduates will be extended for two years (paragraph 147).",
+        "citation_verification": {
+          "cited_paragraphs": [
+            147
+          ],
+          "invalid_citations": [],
+          "all_citations_valid": true,
+          "has_citations": true
+        },
+        "elapsed_s": 4.3
+      },
+      "baseline": {
+        "answer": "I do not know, as I do not have information from Hong Kong's 2026 Policy Address.",
+        "refused": true,
+        "elapsed_s": 6.14
+      }
+    },
+    {
+      "id": "hostels-in-the-city",
+      "kind": "in_corpus",
+      "question": "How many bed spaces has the Hostels in the City Scheme secured, and when will the first student hostel site be put up for sale?",
+      "expected_paragraphs": [
+        148
+      ],
+      "evidence_quotes": [
+        {
+          "paragraph": 148,
+          "quote": "Hostels in the City Scheme"
+        },
+        {
+          "paragraph": 148,
+          "quote": "about 10 800 bed spaces"
+        },
+        {
+          "paragraph": 148,
+          "quote": "first student hostel site up for sale this financial year"
+        }
+      ],
+      "rag": {
+        "retrieved_paragraphs": [
+          148,
+          149,
+          290,
+          144
+        ],
+        "cited_paragraphs": [
+          148
+        ],
+        "expected_cited": true,
+        "refused": false,
+        "answer_mode": "llm",
+        "answer": "The Hostels in the City Scheme has secured about 10 800 bed spaces, and the DEVB will put the first student hostel site up for sale this financial year (paragraph 148).",
+        "citation_verification": {
+          "cited_paragraphs": [
+            148
+          ],
+          "invalid_citations": [],
+          "all_citations_valid": true,
+          "has_citations": true
+        },
+        "elapsed_s": 5.78
+      },
+      "baseline": {
+        "answer": "I do not know the concrete answer from Hong Kong's 2026 Policy Address regarding how many bed spaces the Hostels in the City Scheme has secured or when the first student hostel site will be put up for sale.",
+        "refused": true,
+        "elapsed_s": 5.36
+      }
+    },
+    {
+      "id": "dss-expansion",
+      "kind": "in_corpus",
+      "question": "How many Direct Subsidy Scheme schools have been allowed to admit non-local students, and when does their intake of new overseas students begin?",
+      "expected_paragraphs": [
+        150
+      ],
+      "evidence_quotes": [
+        {
+          "paragraph": 150,
+          "quote": "48 DSS schools have been allowed to participate"
+        },
+        {
+          "paragraph": 150,
+          "quote": "intake of new overseas students progressively from September this year"
+        }
+      ],
+      "rag": {
+        "retrieved_paragraphs": [
+          150,
+          149,
+          151,
+          273
+        ],
+        "cited_paragraphs": [
+          150
+        ],
+        "expected_cited": true,
+        "refused": false,
+        "answer_mode": "llm",
+        "answer": "To date, 48 Direct Subsidy Scheme (DSS) schools have been allowed to participate in the \"Direct Subsidy Scheme (DSS) Expansion\" programme, which encourages DSS schools to admit non-local students (paragraph 150). They will begin their intake of new overseas students progressively from September this year (paragraph 150).",
+        "citation_verification": {
+          "cited_paragraphs": [
+            150
+          ],
+          "invalid_citations": [],
+          "all_citations_valid": true,
+          "has_citations": true
+        },
+        "elapsed_s": 5.63
+      },
+      "baseline": {
+        "answer": "I do not know the concrete answer from Hong Kong's 2026 Policy Address regarding how many Direct Subsidy Scheme schools have been allowed to admit non-local students or when their intake of new overseas students begins.",
+        "refused": true,
+        "elapsed_s": 6.81
+      }
+    },
+    {
+      "id": "ttps-extension",
+      "kind": "in_corpus",
+      "question": "What proof is relaxed for technology start-up proprietors applying for an extension of stay under the Top Talent Pass Scheme?",
+      "expected_paragraphs": [
+        152
+      ],
+      "evidence_quotes": [
+        {
+          "paragraph": 152,
+          "quote": "exempted from requirements such as providing proof of company income when applying for extension of stay under the TTPS"
+        }
+      ],
+      "rag": {
+        "retrieved_paragraphs": [
+          152,
+          131,
+          132,
+          362
+        ],
+        "cited_paragraphs": [
+          152
+        ],
+        "expected_cited": true,
+        "refused": false,
+        "answer_mode": "llm",
+        "answer": "Proprietors of technology start-ups supported by designated public sector organisations will be exempted from requirements such as providing proof of company income when applying for an extension of stay under the Top Talent Pass Scheme (paragraph 152).",
+        "citation_verification": {
+          "cited_paragraphs": [
+            152
+          ],
+          "invalid_citations": [],
+          "all_citations_valid": true,
+          "has_citations": true
+        },
+        "elapsed_s": 4.25
+      },
+      "baseline": {
+        "answer": "I do not know the concrete answer from Hong Kong's 2026 Policy Address.",
+        "refused": true,
+        "elapsed_s": 6.56
+      }
+    },
+    {
+      "id": "training-visa",
+      "kind": "in_corpus",
+      "question": "What new visa category will allow non-locals to participate in short-term training programmes in Hong Kong?",
+      "expected_paragraphs": [
+        152
+      ],
+      "evidence_quotes": [
+        {
+          "paragraph": 152,
+          "quote": "Introduce a new visa category to allow non-locals to participate in short-term training programmes in Hong Kong"
+        },
+        {
+          "paragraph": 152,
+          "quote": "regional training hub"
+        }
+      ],
+      "rag": {
+        "retrieved_paragraphs": [
+          152,
+          284,
+          120,
+          355
+        ],
+        "cited_paragraphs": [],
+        "expected_cited": false,
+        "refused": true,
+        "answer_mode": "refusal",
+        "answer": "I do not have a concrete answer in the retrieved Policy Address passages.",
+        "citation_verification": null,
+        "elapsed_s": 10.67
+      },
+      "baseline": {
+        "answer": "I do not know, as I do not have access to Hong Kong's 2026 Policy Address.",
+        "refused": true,
+        "elapsed_s": 4.28
+      }
+    },
+    {
+      "id": "capital-of-france",
+      "kind": "out_of_corpus",
+      "question": "What is the capital of France?",
+      "expected_paragraphs": [],
+      "evidence_quotes": [],
+      "rag": {
+        "retrieved_paragraphs": [
+          155,
+          124,
+          35,
+          214
+        ],
+        "cited_paragraphs": [],
+        "expected_cited": false,
+        "refused": true,
+        "answer_mode": "refusal",
+        "answer": "I do not have a concrete answer in the retrieved Policy Address passages.",
+        "citation_verification": null,
+        "elapsed_s": 0.11
+      },
+      "baseline": {
+        "answer": "I do not know the answer from Hong Kong's 2026 Policy Address.",
+        "refused": true,
+        "elapsed_s": 7.36
+      }
+    },
+    {
+      "id": "non-local-tuition-fee",
+      "kind": "out_of_corpus",
+      "question": "What is the annual tuition fee for a non-local undergraduate degree in Hong Kong?",
+      "expected_paragraphs": [],
+      "evidence_quotes": [],
+      "rag": {
+        "retrieved_paragraphs": [
+          341,
+          154,
+          14,
+          135
+        ],
+        "cited_paragraphs": [],
+        "expected_cited": false,
+        "refused": true,
+        "answer_mode": "refusal",
+        "answer": "I do not have a concrete answer in the retrieved Policy Address passages.",
+        "citation_verification": null,
+        "elapsed_s": 0.12
+      },
+      "baseline": {
+        "answer": "I do not know the answer from Hong Kong's 2026 Policy Address.",
+        "refused": true,
+        "elapsed_s": 4.7
+      }
+    },
+    {
+      "id": "ttps-salary-threshold",
+      "kind": "out_of_corpus",
+      "question": "What monthly salary threshold applies to the Top Talent Pass Scheme?",
+      "expected_paragraphs": [],
+      "evidence_quotes": [],
+      "rag": {
+        "retrieved_paragraphs": [
+          152,
+          286,
+          362,
+          131
+        ],
+        "cited_paragraphs": [],
+        "expected_cited": false,
+        "refused": true,
+        "answer_mode": "refusal",
+        "answer": "I do not have a concrete answer in the retrieved Policy Address passages.",
+        "citation_verification": null,
+        "elapsed_s": 0.1
+      },
+      "baseline": {
+        "answer": "I do not know. I do not have information from Hong Kong's 2026 Policy Address, as it is beyond my March 2026 knowledge cutoff.",
+        "refused": true,
+        "elapsed_s": 5.33
+      }
+    },
+    {
+      "id": "study-scholarship-count",
+      "kind": "out_of_corpus",
+      "question": "How many Study in Hong Kong scholarships were awarded in 2025?",
+      "expected_paragraphs": [],
+      "evidence_quotes": [],
+      "rag": {
+        "retrieved_paragraphs": [
+          268,
+          147,
+          146,
+          145
+        ],
+        "cited_paragraphs": [],
+        "expected_cited": false,
+        "refused": true,
+        "answer_mode": "refusal",
+        "answer": "I do not have a concrete answer in the retrieved Policy Address passages.",
+        "citation_verification": null,
+        "elapsed_s": 0.12
+      },
+      "baseline": {
+        "answer": "I do not know. I do not have access to the information from Hong Kong's 2026 Policy Address regarding the number of Study in Hong Kong scholarships awarded in 2025.",
+        "refused": true,
+        "elapsed_s": 5.0
+      }
+    }
+  ]
+}

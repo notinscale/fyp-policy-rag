@@ -31,6 +31,7 @@ from backend.rag.answer import (
 )
 from backend.rag.embeddings import embedding_model_name, resolve_provider
 from backend.rag.personas import list_personas
+from backend.rag.privacy import redact_pii
 from backend.rag.store import build_index, retrieve
 
 
@@ -113,6 +114,8 @@ class QueryResponse(BaseModel):
     citations: list[str]
     action_checklist: ActionChecklist | None = None
     citation_verification: CitationVerification | None = None
+    pii_redacted: bool = False
+    redaction_types: list[str] = Field(default_factory=list)
     chunks: list[ChunkResponse]
 
 
@@ -138,20 +141,21 @@ def personas() -> dict:
 
 @app.post("/query", response_model=QueryResponse)
 def query(body: QueryRequest) -> QueryResponse:
+    safe_query, redaction_types = redact_pii(body.query)
     try:
-        hits = retrieve(body.query, k=body.k)
+        hits = retrieve(safe_query, k=body.k)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-    result = answer_question(body.query, hits, persona_id=body.persona)
+    result = answer_question(safe_query, hits, persona_id=body.persona)
     provider = resolve_provider()
     citations = []
     if not result["refused"]:
         citations = [hit.chunk.citation for hit in hits if hit.supports_answer]
     return QueryResponse(
-        query=body.query.strip(),
+        query=safe_query.strip(),
         answer=result["answer"],
         refused=result["refused"],
         answer_mode=result["answer_mode"],
@@ -162,6 +166,8 @@ def query(body: QueryRequest) -> QueryResponse:
         citations=citations,
         action_checklist=result.get("action_checklist"),
         citation_verification=result.get("citation_verification"),
+        pii_redacted=bool(redaction_types),
+        redaction_types=redaction_types,
         chunks=[
             ChunkResponse(
                 paragraph=hit.chunk.paragraph,

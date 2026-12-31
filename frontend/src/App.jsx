@@ -64,9 +64,60 @@ const FALLBACK_PERSONAS = [
 ];
 
 const UNREACHABLE =
-  "API unreachable. From the repository root, run: uvicorn backend.main:app --reload";
+  "API offline — run: uvicorn backend.main:app --reload";
 
-function excerpt(text, limit = 320) {
+function RoleIcon({ id }) {
+  const common = {
+    width: 22,
+    height: 22,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": true,
+  };
+  if (id === "student") {
+    return (
+      <svg {...common}>
+        <path d="M22 10 12 5 2 10l10 5 10-5Z" />
+        <path d="M6 12v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5" />
+      </svg>
+    );
+  }
+  if (id === "gba_grad") {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18" />
+        <path d="M12 3a15 15 0 0 1 4 9 15 15 0 0 1-4 9 15 15 0 0 1-4-9 15 15 0 0 1 4-9Z" />
+      </svg>
+    );
+  }
+  if (id === "startup_ttps") {
+    return (
+      <svg {...common}>
+        <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09Z" />
+        <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2Z" />
+        <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" />
+        <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M3 21h18" />
+      <path d="M5 21V7l7-4 7 4v14" />
+      <path d="M9 11h1" />
+      <path d="M14 11h1" />
+      <path d="M9 15h1" />
+      <path d="M14 15h1" />
+    </svg>
+  );
+}
+
+function excerpt(text, limit = 260) {
   const clean = String(text || "").replace(/\s+/g, " ").trim();
   if (clean.length <= limit) return clean;
   const slice = clean.slice(0, limit);
@@ -82,35 +133,32 @@ function contextLine(chunk) {
 }
 
 function healthLine(health) {
-  if (!health) return "Checking the API…";
+  if (!health) return "Checking API…";
   const embeddings =
     health.embedding_provider === "local"
-      ? "offline embeddings"
+      ? "Local FAISS"
       : `${health.embedding_provider} embeddings`;
-  let answering = "offline guidance";
+  let answering = "Offline mode";
   if (health.llm_available) {
     const providerLabel =
       health.llm_provider === "hkbu"
         ? "HKBU API"
         : health.llm_provider || "API";
-    answering = `${providerLabel} (${health.llm_model || "language model"})`;
+    answering = `${providerLabel} · ${health.llm_model || "LLM"}`;
   }
-  return `API online · ${embeddings} · ${answering}`;
+  return `${answering} · ${embeddings}`;
 }
 
 function modeLabel(result) {
   if (result.refused || result.answer_mode === "refusal") {
-    return "The retrieved paragraphs do not support an answer.";
+    return "No supporting passage found — refusing to guess.";
   }
   if (result.answer_mode === "llm") {
     return result.llm_provider === "hkbu"
-      ? `Drafted via HKBU REST API (${result.llm_model || "model"}) from the cited paragraphs.`
-      : "Drafted from the cited paragraphs.";
+      ? `Generated via HKBU REST API (${result.llm_model || "model"}) strictly from cited paragraphs.`
+      : "Generated strictly from the cited paragraphs.";
   }
-  if (result.answer_mode === "extractive") {
-    return "Offline mode: quoted from the retrieved paragraphs (no language model configured).";
-  }
-  return "From the retrieved paragraphs.";
+  return "Offline mode: extracted directly from the retrieved paragraphs.";
 }
 
 function citedChunks(result) {
@@ -126,12 +174,37 @@ function otherChunks(result) {
   return chunks.filter((chunk) => !chunk.supports_answer);
 }
 
-function ChecklistSection({ title, items, muted = false }) {
+function checklistToMarkdown(checklist, query) {
+  const sections = [
+    ["What applies to you", checklist.applies_to_you],
+    ["What's changing", checklist.whats_changing],
+    ["Timeline", checklist.timeline],
+    ["Next steps", checklist.next_steps],
+    ["What the Policy Address doesn't specify yet", checklist.not_specified],
+  ];
+  const lines = [
+    `# Action Checklist: ${checklist.persona_label}`,
+    `Question: ${query}`,
+    "",
+  ];
+  for (const [title, items] of sections) {
+    if (!items?.length) continue;
+    lines.push(`## ${title}`);
+    for (const item of items) {
+      const prefix = title === "Next steps" ? "- [ ] " : "- ";
+      lines.push(`${prefix}${item}`);
+    }
+    lines.push("");
+  }
+  return lines.join("\n").trim();
+}
+
+function ChecklistCard({ title, items, variant = "default" }) {
   if (!Array.isArray(items) || items.length === 0) return null;
   return (
-    <div className={muted ? "checklist-card muted" : "checklist-card"}>
+    <div className={`card checklist-card ${variant}`}>
       <h3>{title}</h3>
-      <ul>
+      <ul className="plain-list">
         {items.map((item, idx) => (
           <li key={`${title}-${idx}`}>{item}</li>
         ))}
@@ -141,17 +214,24 @@ function ChecklistSection({ title, items, muted = false }) {
 }
 
 export default function App() {
+  const [step, setStep] = useState("choose_role");
   const [question, setQuestion] = useState("");
   const [k, setK] = useState(4);
   const [personas, setPersonas] = useState(FALLBACK_PERSONAS);
-  const [selectedPersona, setSelectedPersona] = useState("student");
+  const [selectedPersona, setSelectedPersona] = useState("");
   const [health, setHealth] = useState(null);
   const [healthError, setHealthError] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [checkedSteps, setCheckedSteps] = useState({});
+  const [expandedChunks, setExpandedChunks] = useState({});
+  const [copied, setCopied] = useState(false);
+
   const request = useRef(0);
   const resultRef = useRef(null);
+  const inputRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -184,6 +264,17 @@ export default function App() {
     };
   }, []);
 
+  function chooseRole(personaId) {
+    setSelectedPersona(personaId);
+    setStep("ask");
+    setError("");
+    window.setTimeout(() => inputRef.current?.focus(), 50);
+  }
+
+  function backToRoles() {
+    setStep("choose_role");
+  }
+
   function reveal() {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.requestAnimationFrame(() => {
@@ -202,10 +293,31 @@ export default function App() {
     setLoading(true);
     setError("");
     setResult(null);
+    setCheckedSteps({});
+    setExpandedChunks({});
+    setCopied(false);
     try {
       const data = await postQuery(query, k, personaOverride || null);
       if (id !== request.current) return;
       setResult(data);
+      setHistory((prev) => {
+        const next = [
+          {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            query: data.query || query,
+            persona: personaOverride || "",
+            result: data,
+          },
+          ...prev.filter(
+            (item) =>
+              !(
+                item.query === (data.query || query) &&
+                item.persona === (personaOverride || "")
+              ),
+          ),
+        ];
+        return next.slice(0, 6);
+      });
     } catch (err) {
       if (id !== request.current) return;
       setError(err instanceof Error ? err.message : "The query failed.");
@@ -214,6 +326,38 @@ export default function App() {
         setLoading(false);
         reveal();
       }
+    }
+  }
+
+  function restoreHistory(entry) {
+    setSelectedPersona(entry.persona);
+    setQuestion(entry.query);
+    setResult(entry.result);
+    setError("");
+    setCheckedSteps({});
+    setExpandedChunks({});
+    setCopied(false);
+    reveal();
+  }
+
+  function toggleStep(idx) {
+    setCheckedSteps((prev) => ({ ...prev, [idx]: !prev[idx] }));
+  }
+
+  function toggleChunk(paragraph) {
+    setExpandedChunks((prev) => ({ ...prev, [paragraph]: !prev[paragraph] }));
+  }
+
+  async function copyChecklist() {
+    if (!result?.action_checklist) return;
+    try {
+      await navigator.clipboard.writeText(
+        checklistToMarkdown(result.action_checklist, result.query || question),
+      );
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
     }
   }
 
@@ -237,266 +381,404 @@ export default function App() {
   const others = otherChunks(result);
   const verification = result?.citation_verification;
   const checklist = result && !result.refused ? result.action_checklist : null;
-  const citationOnly =
-    result && !result.refused && cited.length === 0
-      ? result.citations || []
-      : [];
 
   return (
-    <main className="page">
-      <header className="mast">
-        <p className="kicker">Chief Executive · 2026 · Action Guide</p>
-        <h1>Policy Address</h1>
-        <p className="lede">
-          Pick your role to turn Chapter III (E) policy measures into a cited
-          action checklist—what applies to you, what is changing, timelines,
-          next steps, and what the Policy Address leaves unspecified.
-        </p>
-        <p className={healthError ? "status bad" : "status"} role="status">
-          {healthError || healthLine(health)}
-        </p>
-      </header>
-
-      <section className="persona-section" aria-label="Select your role">
-        <p className="section-label">I am asking as</p>
-        <div className="persona-grid" role="group" aria-label="User role">
-          {personas.map((persona) => {
-            const active = selectedPersona === persona.id;
-            return (
-              <button
-                key={persona.id}
-                type="button"
-                className={active ? "persona-card active" : "persona-card"}
-                aria-pressed={active}
-                disabled={loading}
-                onClick={() => setSelectedPersona(persona.id)}
-              >
-                <span className="persona-title">{persona.short_label}</span>
-                <span className="persona-sub">{persona.label}</span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            className={!selectedPersona ? "persona-card active" : "persona-card"}
-            aria-pressed={!selectedPersona}
-            disabled={loading}
-            onClick={() => setSelectedPersona("")}
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="brand">
+            <span className="brand-dot" aria-hidden="true" />
+            <span className="brand-title">2026 Policy Address Guide</span>
+            <span className="brand-tag">Chapter III (E)</span>
+          </div>
+          <div
+            className={healthError ? "status-pill bad" : health ? "status-pill ok" : "status-pill"}
+            role="status"
           >
-            <span className="persona-title">General</span>
-            <span className="persona-sub">Plain paragraph Q&amp;A</span>
-          </button>
-        </div>
-        {activePersona ? (
-          <p className="persona-desc">
-            {activePersona.description} Focus paragraphs:{" "}
-            {activePersona.focus_paragraphs.join(", ")}.
-          </p>
-        ) : null}
-      </section>
-
-      <form className="ask" onSubmit={onSubmit}>
-        <label htmlFor="question">Question</label>
-        <textarea
-          id="question"
-          name="question"
-          rows={3}
-          maxLength={2000}
-          required
-          value={question}
-          placeholder={
-            activePersona
-              ? `Ask as a ${activePersona.label.toLowerCase()}…`
-              : "Ask about a measure in the 2026 Policy Address"
-          }
-          onChange={(event) => setQuestion(event.target.value)}
-          onKeyDown={onKeyDown}
-        />
-        <div className="examples">
-          <p id="examples-label">
-            {activePersona
-              ? `Suggested questions for ${activePersona.short_label}`
-              : "Examples"}
-          </p>
-          <div role="group" aria-labelledby="examples-label">
-            {examples.map((example) => (
-              <button
-                key={example}
-                type="button"
-                disabled={loading}
-                onClick={() => ask(example)}
-              >
-                {example}
-              </button>
-            ))}
+            <span className="status-indicator" aria-hidden="true" />
+            <span>{healthError || healthLine(health)}</span>
           </div>
         </div>
-        <div className="ask-row">
-          <label className="k-control" htmlFor="top-k">
-            Retrieve
-            <select
-              id="top-k"
-              value={k}
-              disabled={loading}
-              onChange={(event) => setK(Number(event.target.value))}
-            >
-              <option value={4}>Top 4</option>
-              <option value={6}>Top 6</option>
-              <option value={8}>Top 8</option>
-            </select>
-          </label>
-          <button
-            className="submit"
-            type="submit"
-            disabled={loading || !question.trim()}
-          >
-            {loading ? "Checking…" : "Get guidance"}
-          </button>
-        </div>
-      </form>
+      </header>
 
-      <section
-        className="result"
-        ref={resultRef}
-        aria-live="polite"
-        aria-busy={loading}
-      >
-        {error ? (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        ) : null}
-        {loading ? <p className="pending">Looking up paragraphs…</p> : null}
-        {result ? (
-          <>
-            {checklist ? (
-              <div className="checklist">
-                <h2>Action checklist · {checklist.persona_label}</h2>
-                <p className="mode">{modeLabel(result)}</p>
-                <div className="checklist-grid">
-                  <ChecklistSection
-                    title="What applies to you"
-                    items={checklist.applies_to_you}
-                  />
-                  <ChecklistSection
-                    title="What's changing"
-                    items={checklist.whats_changing}
-                  />
-                  <ChecklistSection
-                    title="Timeline"
-                    items={checklist.timeline}
-                  />
-                  <ChecklistSection
-                    title="Next steps"
-                    items={checklist.next_steps}
-                  />
-                </div>
-                <ChecklistSection
-                  title="What the Policy Address doesn't specify yet"
-                  items={checklist.not_specified}
-                  muted
+      <main className="container">
+        {step === "choose_role" ? (
+          <section className="hero" aria-label="Choose your role">
+            <div className="stepper">
+              <span className="step-badge active">1. Who are you?</span>
+              <span className="step-sep" aria-hidden="true">→</span>
+              <span className="step-badge">2. Ask &amp; get action steps</span>
+            </div>
+
+            <h1>Turn Hong Kong&apos;s 2026 Policy Address into clear next steps.</h1>
+            <p className="hero-sub">
+              Pick the role that best matches you. Every answer is grounded in
+              official paragraphs, verified for citations, and flags what the
+              policy document does not specify yet.
+            </p>
+
+            <div className="role-grid">
+              {personas.map((persona) => (
+                <button
+                  key={persona.id}
+                  type="button"
+                  className="role-card"
+                  onClick={() => chooseRole(persona.id)}
+                >
+                  <div className="role-icon">
+                    <RoleIcon id={persona.id} />
+                  </div>
+                  <div className="role-body">
+                    <h2>{persona.label}</h2>
+                    <p>{persona.description}</p>
+                    <div className="role-meta">
+                      <span className="pill">
+                        Paragraphs {persona.focus_paragraphs.join(", ")}
+                      </span>
+                      <span className="role-cta">Select →</span>
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            <div className="general-row">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => chooseRole("")}
+              >
+                Or continue with General Q&amp;A (all paragraphs 1–449) →
+              </button>
+            </div>
+          </section>
+        ) : (
+          <div className="workspace">
+            <div className="workspace-bar">
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={backToRoles}
+              >
+                ← Change role
+              </button>
+              <div className="active-role">
+                {activePersona ? (
+                  <>
+                    <RoleIcon id={activePersona.id} />
+                    <span>{activePersona.label}</span>
+                  </>
+                ) : (
+                  <span>General Q&amp;A</span>
+                )}
+              </div>
+              <div className="stepper compact">
+                <span className="step-badge done">1. Role</span>
+                <span className="step-sep" aria-hidden="true">→</span>
+                <span className="step-badge active">2. Guidance</span>
+              </div>
+            </div>
+
+            <form className="card ask-card" onSubmit={onSubmit}>
+              <label className="field-label" htmlFor="question">
+                {activePersona
+                  ? `What do you need help with as a ${activePersona.label.toLowerCase()}?`
+                  : "Ask a question about the 2026 Policy Address"}
+              </label>
+              <div className="input-row">
+                <textarea
+                  ref={inputRef}
+                  id="question"
+                  name="question"
+                  rows={2}
+                  maxLength={2000}
+                  required
+                  value={question}
+                  placeholder="Type your question, or click one of the suggestions below…"
+                  onChange={(event) => setQuestion(event.target.value)}
+                  onKeyDown={onKeyDown}
                 />
+              </div>
+
+              <div className="ask-footer">
+                <div className="ask-controls">
+                  <label className="k-control" htmlFor="top-k">
+                    Retrieve
+                    <select
+                      id="top-k"
+                      value={k}
+                      disabled={loading}
+                      onChange={(event) => setK(Number(event.target.value))}
+                    >
+                      <option value={4}>Top 4</option>
+                      <option value={6}>Top 6</option>
+                      <option value={8}>Top 8</option>
+                    </select>
+                  </label>
+                  <span className="hint">PII is redacted before sending</span>
+                </div>
+                <button
+                  className="btn-primary"
+                  type="submit"
+                  disabled={loading || !question.trim()}
+                >
+                  {loading
+                    ? "Analyzing…"
+                    : activePersona
+                      ? "Get action checklist"
+                      : "Ask"}
+                </button>
+              </div>
+
+              <div className="chips-section">
+                <span className="chips-label">Suggested questions</span>
+                <div className="chips">
+                  {examples.map((example) => (
+                    <button
+                      key={example}
+                      type="button"
+                      className="chip"
+                      disabled={loading}
+                      onClick={() => ask(example)}
+                    >
+                      {example}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </form>
+
+            {history.length > 0 ? (
+              <div className="history-bar" aria-label="Recent questions">
+                <span className="history-label">Recent</span>
+                <div className="history-list">
+                  {history.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      className={
+                        result === entry.result ? "history-chip active" : "history-chip"
+                      }
+                      onClick={() => restoreHistory(entry)}
+                    >
+                      {entry.query.length > 48
+                        ? `${entry.query.slice(0, 48)}…`
+                        : entry.query}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : null}
 
-            <h2>{checklist ? "Supporting answer" : "Answer"}</h2>
-            {!checklist ? <p className="mode">{modeLabel(result)}</p> : null}
-            <div className={result.refused ? "answer refused" : "answer"}>
-              {result.answer}
-            </div>
-            {verification && !result.refused ? (
-              <p
-                className={
-                  verification.all_citations_valid && verification.has_citations
-                    ? "verify ok"
-                    : "verify warn"
-                }
-              >
-                {verification.all_citations_valid && verification.has_citations
-                  ? `Citations verified: paragraph${verification.cited_paragraphs.length === 1 ? "" : "s"} ${verification.cited_paragraphs.join(", ")}`
-                  : !verification.has_citations
-                    ? "No paragraph citations found in answer text."
-                    : `Unverified citations: ${verification.invalid_citations.join(", ")}`}
-              </p>
-            ) : null}
-            <h2>
-              {cited.length
-                ? `Cited paragraphs (${cited.length})`
-                : "Cited paragraphs"}
-            </h2>
-            {cited.length > 0 ? (
-              <ul className="citations">
-                {cited.map((chunk) => {
-                  const where = contextLine(chunk);
-                  return (
-                    <li key={chunk.paragraph} className="citation">
-                      <p className="number" aria-hidden="true">
-                        {chunk.paragraph}
-                      </p>
-                      <div>
-                        <h3>{chunk.citation}</h3>
-                        {where ? <p className="where">{where}</p> : null}
-                        <p className="excerpt">{excerpt(chunk.text)}</p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : citationOnly.length > 0 ? (
-              <ul className="citations">
-                {citationOnly.map((citation) => (
-                  <li key={citation} className="citation">
-                    <h3>{citation}</h3>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="none">No paragraphs were cited.</p>
-            )}
-            {others.length > 0 ? (
-              <details className="other-retrieved">
-                <summary>
-                  Other retrieved paragraphs ({others.length}) — not used as
-                  support
-                </summary>
-                <ul className="citations muted-list">
-                  {others.map((chunk) => {
-                    const where = contextLine(chunk);
-                    return (
-                      <li key={chunk.paragraph} className="citation muted">
-                        <p className="number" aria-hidden="true">
-                          {chunk.paragraph}
-                        </p>
+            <section
+              className="results"
+              ref={resultRef}
+              aria-live="polite"
+              aria-busy={loading}
+            >
+              {error ? (
+                <div className="banner error" role="alert">
+                  {error}
+                </div>
+              ) : null}
+
+              {loading ? (
+                <div className="card loading-card">
+                  <span className="spinner" aria-hidden="true" />
+                  <span>
+                    Searching official paragraphs and verifying citations…
+                  </span>
+                </div>
+              ) : null}
+
+              {result ? (
+                <div className="result-stack">
+                  <div className="trust-bar">
+                    <span className="mode-text">{modeLabel(result)}</span>
+                    <div className="trust-pills">
+                      {result.pii_redacted ? (
+                        <span className="badge info">
+                          PII redacted ({result.redaction_types.join(", ")})
+                        </span>
+                      ) : null}
+                      {verification && !result.refused ? (
+                        <span
+                          className={
+                            verification.all_citations_valid &&
+                            verification.has_citations
+                              ? "badge ok"
+                              : "badge warn"
+                          }
+                        >
+                          {verification.all_citations_valid &&
+                          verification.has_citations
+                            ? `Citations verified: P${verification.cited_paragraphs.join(", P")}`
+                            : !verification.has_citations
+                              ? "No citations found"
+                              : `Unverified: P${verification.invalid_citations.join(", P")}`}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {checklist ? (
+                    <div className="checklist-panel">
+                      <div className="panel-header">
                         <div>
-                          <h3>{chunk.citation}</h3>
-                          {where ? <p className="where">{where}</p> : null}
-                          <p className="excerpt">{excerpt(chunk.text)}</p>
-                          <p className="scores">
-                            cosine {chunk.cosine.toFixed(3)} · keyword overlap{" "}
-                            {chunk.keyword_overlap.toFixed(2)}
+                          <h2>Action Checklist</h2>
+                          <p className="panel-sub">
+                            Tailored for {checklist.persona_label}
                           </p>
                         </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </details>
-            ) : null}
-          </>
-        ) : !loading && !error ? (
-          <p className="none">
-            An unsupported question is refused instead of answered from
-            outside the address.
-          </p>
-        ) : null}
-      </section>
+                        <button
+                          type="button"
+                          className="btn-secondary small"
+                          onClick={copyChecklist}
+                        >
+                          {copied ? "Copied ✓" : "Copy checklist"}
+                        </button>
+                      </div>
 
-      <footer>
+                      <div className="checklist-grid">
+                        <ChecklistCard
+                          title="What applies to you"
+                          items={checklist.applies_to_you}
+                        />
+                        <ChecklistCard
+                          title="What's changing"
+                          items={checklist.whats_changing}
+                        />
+                        <ChecklistCard
+                          title="Timeline"
+                          items={checklist.timeline}
+                        />
+                        <div className="card checklist-card next-steps">
+                          <h3>Next steps</h3>
+                          <ul className="check-list">
+                            {checklist.next_steps.map((item, idx) => {
+                              const done = !!checkedSteps[idx];
+                              return (
+                                <li key={`step-${idx}`}>
+                                  <label className={done ? "check-item done" : "check-item"}>
+                                    <input
+                                      type="checkbox"
+                                      checked={done}
+                                      onChange={() => toggleStep(idx)}
+                                    />
+                                    <span>{item}</span>
+                                  </label>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      </div>
+
+                      <ChecklistCard
+                        title="What the Policy Address doesn't specify yet"
+                        items={checklist.not_specified}
+                        variant="amber"
+                      />
+                    </div>
+                  ) : null}
+
+                  <div className={result.refused ? "card answer-card refused" : "card answer-card"}>
+                    <div className="panel-header tight">
+                      <h2>{checklist ? "Direct summary" : "Answer"}</h2>
+                    </div>
+                    <p className="answer-text">{result.answer}</p>
+                  </div>
+
+                  <div className="sources-panel">
+                    <h2>
+                      Cited paragraphs
+                      {cited.length > 0 ? ` (${cited.length})` : ""}
+                    </h2>
+                    {cited.length > 0 ? (
+                      <div className="source-list">
+                        {cited.map((chunk) => {
+                          const isExpanded = !!expandedChunks[chunk.paragraph];
+                          const where = contextLine(chunk);
+                          return (
+                            <article key={chunk.paragraph} className="card source-card">
+                              <div className="source-head">
+                                <span className="para-badge">
+                                  Paragraph {chunk.paragraph}
+                                </span>
+                                <span className="source-scores">
+                                  overlap {chunk.keyword_overlap.toFixed(2)}
+                                </span>
+                              </div>
+                              {where ? <p className="source-where">{where}</p> : null}
+                              <p className="source-text">
+                                {isExpanded ? chunk.text : excerpt(chunk.text)}
+                              </p>
+                              {chunk.text.length > 260 ? (
+                                <button
+                                  type="button"
+                                  className="link-btn"
+                                  onClick={() => toggleChunk(chunk.paragraph)}
+                                >
+                                  {isExpanded ? "Show less" : "Read full paragraph"}
+                                </button>
+                              ) : null}
+                            </article>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="empty-state">No paragraphs were cited.</p>
+                    )}
+
+                    {others.length > 0 ? (
+                      <details className="other-drawer">
+                        <summary>
+                          Other retrieved paragraphs ({others.length}) — not used as support
+                        </summary>
+                        <div className="source-list muted">
+                          {others.map((chunk) => {
+                            const where = contextLine(chunk);
+                            return (
+                              <article key={chunk.paragraph} className="card source-card muted">
+                                <div className="source-head">
+                                  <span className="para-badge muted">
+                                    Paragraph {chunk.paragraph}
+                                  </span>
+                                  <span className="source-scores">
+                                    cosine {chunk.cosine.toFixed(3)} · overlap{" "}
+                                    {chunk.keyword_overlap.toFixed(2)}
+                                  </span>
+                                </div>
+                                {where ? <p className="source-where">{where}</p> : null}
+                                <p className="source-text">{excerpt(chunk.text)}</p>
+                              </article>
+                            );
+                          })}
+                        </div>
+                      </details>
+                    ) : null}
+                  </div>
+                </div>
+              ) : !loading && !error ? (
+                <div className="card empty-card">
+                  <p>
+                    Select a suggested question above or type your own. If the
+                    2026 Policy Address does not cover your question, the system
+                    refuses rather than guessing.
+                  </p>
+                </div>
+              ) : null}
+            </section>
+          </div>
+        )}
+      </main>
+
+      <footer className="footer">
         <p>
-          {health?.corpus ||
-            "Chief Executive's 2026 Policy Address, paragraphs 1–449"}
+          Source: Chief Executive&apos;s 2026 Policy Address (paragraphs 1–449) ·
+          HKBU CST Final Year Project
         </p>
       </footer>
-    </main>
+    </div>
   );
 }
