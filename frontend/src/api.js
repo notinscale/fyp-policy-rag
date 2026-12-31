@@ -35,13 +35,22 @@ export async function getHealth() {
   return data;
 }
 
-export async function postQuery(query, k = 4) {
+export async function getPersonas() {
+  const response = await fetch(`${BASE}/personas`);
+  if (!response.ok) {
+    throw new Error(`Could not load roles (${response.status}).`);
+  }
+  const data = await response.json();
+  return Array.isArray(data?.personas) ? data.personas : [];
+}
+
+export async function postQuery(query, k = 4, persona = null) {
   let response;
   try {
     response = await fetch(`${BASE}/query`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, k }),
+      body: JSON.stringify({ query, k, persona: persona || null }),
     });
   } catch {
     throw new Error(API_UNREACHABLE);

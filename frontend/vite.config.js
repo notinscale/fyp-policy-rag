@@ -6,6 +6,7 @@ import react from "@vitejs/plugin-react";
 const api = "http://127.0.0.1:8000";
 const proxy = {
   "/health": { target: api, changeOrigin: true },
+  "/personas": { target: api, changeOrigin: true },
   "/query": { target: api, changeOrigin: true },
 };
 

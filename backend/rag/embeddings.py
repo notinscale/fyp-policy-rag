@@ -19,6 +19,12 @@ import warnings
 from langchain_core.embeddings import Embeddings
 
 from backend.rag.config import env, gemini_client
+from backend.rag.hkbu import (
+    create_embeddings as hkbu_create_embeddings,
+    hkbu_api_key,
+    hkbu_embedding_model,
+    hkbu_embeddings_available,
+)
 
 warnings.filterwarnings(
     "ignore",
@@ -66,11 +72,28 @@ def format_gemini_query(text: str) -> str:
 
 def resolve_provider() -> str:
     choice = env("EMBEDDING_PROVIDER", "auto").lower() or "auto"
-    has_key = bool(env("GEMINI_API_KEY"))
+    has_gemini = bool(env("GEMINI_API_KEY"))
+    has_hkbu_embed = hkbu_embeddings_available()
     if choice == "auto":
-        return "gemini" if has_key else "local"
+        if has_hkbu_embed:
+            return "hkbu"
+        if has_gemini:
+            return "gemini"
+        return "local"
+    if choice == "hkbu":
+        if not hkbu_api_key():
+            raise RuntimeError(
+                "EMBEDDING_PROVIDER=hkbu but HKBU_GENAI_API_KEY is empty. "
+                "Add your key to .env, or set EMBEDDING_PROVIDER=local."
+            )
+        if not hkbu_embedding_model():
+            raise RuntimeError(
+                "EMBEDDING_PROVIDER=hkbu requires HKBU_EMBEDDING_MODEL. "
+                "Run `python -m backend.rag.hkbu --models` to discover the exact ID."
+            )
+        return "hkbu"
     if choice == "gemini":
-        if not has_key:
+        if not has_gemini:
             raise RuntimeError(
                 "EMBEDDING_PROVIDER=gemini but GEMINI_API_KEY is empty. "
                 "Put a key in .env, or set EMBEDDING_PROVIDER=local."
@@ -80,11 +103,16 @@ def resolve_provider() -> str:
         return "local"
     if choice == "openai":
         raise RuntimeError(_OPENAI_PROVIDER_ERROR)
-    raise RuntimeError("EMBEDDING_PROVIDER must be auto, gemini, or local.")
+    raise RuntimeError("EMBEDDING_PROVIDER must be auto, hkbu, gemini, or local.")
 
 
 def embedding_model_name(provider: str | None = None) -> str:
     provider = provider or resolve_provider()
+    if provider == "hkbu":
+        model = hkbu_embedding_model()
+        if not model:
+            raise RuntimeError("HKBU_EMBEDDING_MODEL is empty.")
+        return model
     if provider != "gemini":
         return LOCAL_MODEL_NAME
     configured = env("EMBEDDING_MODEL", GEMINI_EMBEDDING_MODEL) or GEMINI_EMBEDDING_MODEL
@@ -111,6 +139,8 @@ def index_signature(provider: str | None = None) -> dict:
 
 def build_embeddings(provider: str | None = None) -> Embeddings:
     provider = provider or resolve_provider()
+    if provider == "hkbu":
+        return HkbuEmbeddings(model=embedding_model_name("hkbu"))
     if provider == "gemini":
         return GeminiEmbeddings(
             model=embedding_model_name("gemini"),
@@ -118,6 +148,21 @@ def build_embeddings(provider: str | None = None) -> Embeddings:
             output_dimensionality=GEMINI_OUTPUT_DIM,
         )
     return HashedNgramEmbeddings()
+
+
+class HkbuEmbeddings(Embeddings):
+    """Embeddings via the HKBU GenAI Public REST v1 ``/embeddings`` endpoint."""
+
+    def __init__(self, model: str) -> None:
+        self.model = model
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        return hkbu_create_embeddings(texts, model=self.model)
+
+    def embed_query(self, text: str) -> list[float]:
+        return hkbu_create_embeddings([text], model=self.model)[0]
 
 
 class GeminiEmbeddings(Embeddings):

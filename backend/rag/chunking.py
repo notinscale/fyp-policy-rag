@@ -20,6 +20,8 @@ SENTENCE_END_RE = re.compile(r"[.!?…](?:[\"')\]]+)?$")
 PAGE_NUM_RE = re.compile(r"^\d{1,3}$")
 BODY_START_RE = re.compile(r"1\.\s+The current.term Government has been in office")
 ANNEX_RE = re.compile(r"Annex:\s+Indicators for Specified Tasks")
+FOOTNOTE_RE = re.compile(r"([A-Za-z][A-Za-z\")\]]+)(\d{1,2})(?=[\s,.;:!?]|$)")
+_KEEP_WORD_DIGITS = {"web3"}
 SUBITEM_RE = re.compile(
     r"^\((?:i|ii|iii|iv|v|vi|vii|viii|ix|x)\)",
     re.IGNORECASE,
@@ -71,6 +73,19 @@ class PolicyChunk:
         return body
 
 
+def _strip_footnotes(line: str) -> str:
+    """Drop superscript footnote digits stuck to the end of words (e.g. Kong4)."""
+
+    def _replace(match: re.Match[str]) -> str:
+        word = match.group(1)
+        full = match.group(0)
+        if full.lower() in _KEEP_WORD_DIGITS or re.search(r"[A-Z]{2,}$", word):
+            return full
+        return word
+
+    return FOOTNOTE_RE.sub(_replace, line)
+
+
 def _clean_line(line: str) -> str:
     line = line.replace("\u00a0", " ").replace("\u202f", " ")
     line = (
@@ -82,6 +97,7 @@ def _clean_line(line: str) -> str:
     line = line.replace("\u2019", "'").replace("\u2018", "'")
     line = line.replace("\u201c", '"').replace("\u201d", '"')
     line = line.replace("\u00b7", " ")
+    line = _strip_footnotes(line)
     return re.sub(r"\s+", " ", line).strip()
 
 

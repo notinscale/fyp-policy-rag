@@ -1,12 +1,17 @@
-"""Score the Study in Hong Kong gold set against local retrieval.
+"""Score the Study in Hong Kong gold set against retrieval.
 
-The run always uses the offline hashed n-gram embeddings. It clears
-OPENAI_API_KEY and GEMINI_API_KEY inside this process so answer generation
-cannot call a paid model. It does not edit .env.
+By default this runs on the offline hashed n-gram embeddings and blanks
+OPENAI_API_KEY and GEMINI_API_KEY inside this process so nothing calls a paid
+model. It does not edit .env.
+
+Pass ``--provider gemini`` to benchmark ``gemini-embedding-2`` retrieval using
+your local ``GEMINI_API_KEY`` (answer drafting stays offline so no LLM tokens
+are billed).
 
 From the repository root:
 
     python -m backend.evaluate
+    python -m backend.evaluate --provider gemini
 
 Hit rate and recall use the paragraphs returned at k (default 4, the same
 default as POST /query). A hit is at least one expected paragraph anywhere
@@ -16,7 +21,7 @@ those shares.
 
 Citation recall uses only paragraphs marked supports_answer, which are the
 ones the prototype will quote. Refusal for an out-of-corpus question uses
-that same offline decision.
+that same decision.
 """
 
 from __future__ import annotations
@@ -28,16 +33,6 @@ import re
 import sys
 from pathlib import Path
 
-
-def _force_offline() -> None:
-    """Keep this process on the local embedding path without editing .env."""
-    os.environ["EMBEDDING_PROVIDER"] = "local"
-    os.environ["OPENAI_API_KEY"] = ""
-    os.environ["GEMINI_API_KEY"] = ""
-
-
-_force_offline()
-
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -47,6 +42,34 @@ from backend.rag.chunking import PolicyChunk, load_policy_chunks  # noqa: E402
 from backend.rag.config import ROOT as REPO_ROOT  # noqa: E402
 from backend.rag.embeddings import embedding_model_name, resolve_provider  # noqa: E402
 from backend.rag.store import retrieve  # noqa: E402
+
+
+def _configure_provider(provider_choice: str) -> None:
+    """Select the embedding provider for this process without editing .env."""
+    os.environ["OPENAI_API_KEY"] = ""
+    os.environ["LLM_PROVIDER"] = "local"
+    if provider_choice == "local":
+        os.environ["EMBEDDING_PROVIDER"] = "local"
+        os.environ["GEMINI_API_KEY"] = ""
+        os.environ["HKBU_GENAI_API_KEY"] = ""
+    elif provider_choice == "gemini":
+        os.environ["EMBEDDING_PROVIDER"] = "gemini"
+        if not os.getenv("GEMINI_API_KEY", "").strip():
+            raise SystemExit(
+                "EMBEDDING_PROVIDER=gemini requires GEMINI_API_KEY in .env."
+            )
+    elif provider_choice == "hkbu":
+        os.environ["EMBEDDING_PROVIDER"] = "hkbu"
+        if not os.getenv("HKBU_GENAI_API_KEY", "").strip():
+            raise SystemExit(
+                "EMBEDDING_PROVIDER=hkbu requires HKBU_GENAI_API_KEY in .env."
+            )
+        if not os.getenv("HKBU_EMBEDDING_MODEL", "").strip():
+            raise SystemExit(
+                "EMBEDDING_PROVIDER=hkbu requires HKBU_EMBEDDING_MODEL in .env."
+            )
+    else:
+        raise SystemExit(f"Unsupported provider: {provider_choice}")
 
 DEFAULT_GOLD = REPO_ROOT / "eval" / "study_in_hong_kong.json"
 OFFICIAL_FOCUS = range(145, 153)
@@ -204,13 +227,19 @@ def _ratio(numerator: int, denominator: int) -> str:
     return f"{numerator}/{denominator} ({numerator / denominator:.3f})"
 
 
-def _score(gold: dict, k: int, rebuild: bool) -> dict:
+def _score(gold: dict, k: int, rebuild: bool, expected_provider: str) -> dict:
     provider = resolve_provider()
-    if provider != "local" or llm_available():
+    if provider != expected_provider:
         raise SystemExit(
-            "Refusing to score: this run must stay on the offline embedding path."
+            f"Expected provider {expected_provider!r}, resolved {provider!r}."
+        )
+    if expected_provider == "local" and llm_available():
+        raise SystemExit(
+            "Refusing to score: local runs must keep answer generation offline."
         )
 
+    # Keep LLM answer drafting disabled even when benchmarking API embeddings.
+    os.environ["LLM_PROVIDER"] = "local"
     rows: list[dict] = []
     for index, item in enumerate(gold["items"]):
         hits = retrieve(item["question"], k=k, rebuild=rebuild and index == 0)
@@ -265,9 +294,14 @@ def _print_report(report: dict) -> None:
     out_of_corpus = [row for row in rows if row["kind"] == "out_of_corpus"]
 
     print(report["title"])
+    mode_note = (
+        "No API calls."
+        if report["provider"] == "local"
+        else "Embeddings via API; answer drafting kept offline."
+    )
     print(
         f"Embedding provider: {report['provider']} ({report['model']}). "
-        "No API calls."
+        f"{mode_note}"
     )
     print(f"k = {report['k']} (same default as POST /query)")
     print()
@@ -377,12 +411,17 @@ def _print_report(report: dict) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    _force_offline()
     parser = argparse.ArgumentParser(
         description=(
-            "Score Study in Hong Kong retrieval with the offline embeddings. "
-            "Does not call OpenAI or Gemini."
+            "Score Study in Hong Kong retrieval. Defaults to offline embeddings "
+            "(no API calls); pass --provider gemini to benchmark Gemini embeddings."
         )
+    )
+    parser.add_argument(
+        "--provider",
+        choices=("local", "gemini", "hkbu"),
+        default="local",
+        help="Embedding provider to benchmark (default: local)",
     )
     parser.add_argument(
         "--gold",
@@ -399,11 +438,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--rebuild",
         action="store_true",
-        help="Rebuild the local FAISS index before scoring",
+        help="Rebuild the FAISS index before scoring",
     )
     args = parser.parse_args(argv)
     if not 1 <= args.k <= 8:
         parser.error("-k must be from 1 to 8, matching the query API")
+    _configure_provider(args.provider)
 
     gold_path = args.gold if args.gold.is_absolute() else REPO_ROOT / args.gold
     gold = _load_gold(gold_path)
@@ -419,8 +459,8 @@ def main(argv: list[str] | None = None) -> int:
         f"Labels checked: {len(gold['items'])} questions, "
         f"{len(chunks)} paragraphs."
     )
-    print("Retrieving with local embeddings...")
-    report = _score(gold, k=args.k, rebuild=args.rebuild)
+    print(f"Retrieving with {args.provider} embeddings...")
+    report = _score(gold, k=args.k, rebuild=args.rebuild, expected_provider=args.provider)
     print()
     _print_report(report)
     return 0

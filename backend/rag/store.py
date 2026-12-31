@@ -32,6 +32,7 @@ STOPWORDS = {
     "been",
     "being",
     "between",
+    "beyond",
     "could",
     "does",
     "doing",
@@ -43,6 +44,7 @@ STOPWORDS = {
     "hong",
     "into",
     "kong",
+    "many",
     "more",
     "paragraph",
     "paragraphs",
@@ -60,6 +62,7 @@ STOPWORDS = {
     "this",
     "those",
     "under",
+    "were",
     "what",
     "when",
     "where",
@@ -120,11 +123,55 @@ def _haystack(chunk: PolicyChunk) -> str:
     return f"{chunk.chapter} {chunk.section} {chunk.heading} {chunk.text}".lower()
 
 
+def _stem(token: str) -> str:
+    """Light suffix normaliser so inflections match (e.g. extended/extend, placed/place)."""
+    if len(token) <= 4:
+        return token
+    if token.endswith("ies") and len(token) > 5:
+        return token[:-3] + "y"
+    for suffix in ("ing", "ed", "es", "s"):
+        if token.endswith(suffix) and len(token) - len(suffix) >= 3:
+            stem = token[: -len(suffix)]
+            if suffix in ("ing", "ed") and len(stem) >= 4 and stem[-1] == stem[-2]:
+                stem = stem[:-1]
+            if stem.endswith("e") and len(stem) >= 4:
+                return stem[:-1]
+            return stem
+    if token.endswith("e") and len(token) >= 5:
+        return token[:-1]
+    return token
+
+
+def _haystack_stems(chunk: PolicyChunk) -> set[str]:
+    tokens = re.findall(r"[a-z0-9]+", _haystack(chunk))
+    stems = set(tokens)
+    for token in tokens:
+        stems.add(_stem(token))
+    return stems
+
+
 def _matched_terms(terms: list[str], chunk: PolicyChunk) -> list[str]:
     if not terms:
         return []
-    haystack = _haystack(chunk)
-    return [term for term in terms if re.search(rf"\b{re.escape(term)}\b", haystack)]
+    stems = _haystack_stems(chunk)
+    return [term for term in terms if term in stems or _stem(term) in stems]
+
+
+def _query_bigrams(query: str) -> list[str]:
+    tokens = [
+        token
+        for token in re.findall(r"[a-z0-9]+", query.lower())
+        if len(token) >= 2 and token not in {"the", "of", "for", "and", "to", "in", "a", "an", "on", "is", "are", "was", "were", "will", "what", "how", "where", "when", "does", "did"}
+    ]
+    return [f"{left} {right}" for left, right in zip(tokens, tokens[1:])]
+
+
+def _phrase_bonus(bigrams: list[str], chunk: PolicyChunk) -> float:
+    if not bigrams:
+        return 0.0
+    haystack = re.sub(r"\s+", " ", _haystack(chunk))
+    hits = sum(1 for bg in bigrams if bg in haystack)
+    return 0.25 * (hits / len(bigrams))
 
 
 def _lexical_recall(terms: list[str], chunk: PolicyChunk) -> float:
@@ -292,8 +339,13 @@ def retrieve(query: str, k: int = 4, rebuild: bool = False) -> list[Hit]:
             total_chunks,
         )
 
+    bigrams = _query_bigrams(query)
     hits.sort(
-        key=lambda hit: (_share(hit) + hit.cosine, hit.lexical, hit.cosine),
+        key=lambda hit: (
+            _share(hit) + hit.cosine + _phrase_bonus(bigrams, hit.chunk),
+            hit.lexical,
+            hit.cosine,
+        ),
         reverse=True,
     )
     chosen = hits[:k]
@@ -308,7 +360,7 @@ def retrieve(query: str, k: int = 4, rebuild: bool = False) -> list[Hit]:
         # A word that occurs in only a handful of paragraphs has to be present;
         # matching "study" and "establish" is not enough to answer a question
         # about the "Study in Hong Kong" brand.
-        distinctive = [term for term in terms if frequencies.get(term, 0) <= 10]
+        distinctive = [term for term in terms if frequencies.get(term, 0) <= 15]
 
         def _supports(hit: Hit) -> bool:
             matched = _matched_terms(terms, hit.chunk)
@@ -320,11 +372,15 @@ def retrieve(query: str, k: int = 4, rebuild: bool = False) -> list[Hit]:
     elif requested:
         supported_numbers = set(requested)
 
-    # Gemini embeddings can match a paraphrase that shares no content word.
-    # The local hashing fallback cannot, so cosine alone is not treated as support.
-    # 0.42 is the paid-path gate carried over from the previous provider. It is
-    # not a score measured on gemini-embedding-2.
-    if not supported_numbers and provider == "gemini" and chosen and chosen[0].cosine >= 0.42:
+    # Dense API embeddings (Gemini or HKBU) can match a paraphrase that shares
+    # no content word. The local hashing fallback cannot, so cosine alone is
+    # not treated as support. 0.42 should be recalibrated per provider via evaluate.py.
+    if (
+        not supported_numbers
+        and provider in {"gemini", "hkbu"}
+        and chosen
+        and chosen[0].cosine >= 0.42
+    ):
         supported_numbers = {
             hit.chunk.paragraph for hit in chosen if hit.cosine >= 0.42
         }

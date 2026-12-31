@@ -23,8 +23,14 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from backend.rag.answer import answer_question, llm_available, llm_model_name
+from backend.rag.answer import (
+    answer_question,
+    llm_available,
+    llm_model_name,
+    resolve_llm_provider,
+)
 from backend.rag.embeddings import embedding_model_name, resolve_provider
+from backend.rag.personas import list_personas
 from backend.rag.store import build_index, retrieve
 
 
@@ -62,6 +68,17 @@ app.add_middleware(
 class QueryRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=2000)
     k: int = Field(4, ge=1, le=8)
+    persona: str | None = Field(default=None, max_length=40)
+
+
+class ActionChecklist(BaseModel):
+    persona: str | None
+    persona_label: str
+    applies_to_you: list[str]
+    whats_changing: list[str]
+    timeline: list[str]
+    next_steps: list[str]
+    not_specified: list[str]
 
 
 class ChunkResponse(BaseModel):
@@ -77,6 +94,13 @@ class ChunkResponse(BaseModel):
     supports_answer: bool
 
 
+class CitationVerification(BaseModel):
+    cited_paragraphs: list[int]
+    invalid_citations: list[int]
+    all_citations_valid: bool
+    has_citations: bool
+
+
 class QueryResponse(BaseModel):
     query: str
     answer: str
@@ -84,22 +108,32 @@ class QueryResponse(BaseModel):
     answer_mode: str
     embedding_provider: str
     embedding_model: str
+    llm_provider: str | None = None
     llm_model: str | None
     citations: list[str]
+    action_checklist: ActionChecklist | None = None
+    citation_verification: CitationVerification | None = None
     chunks: list[ChunkResponse]
 
 
 @app.get("/health")
 def health() -> dict:
     provider = resolve_provider()
+    llm_provider = resolve_llm_provider()
     return {
         "status": "ok",
         "corpus": "Chief Executive's 2026 Policy Address, paragraphs 1-449",
         "embedding_provider": provider,
         "embedding_model": embedding_model_name(provider),
         "llm_available": llm_available(),
-        "llm_model": llm_model_name() if llm_available() else None,
+        "llm_provider": llm_provider,
+        "llm_model": llm_model_name(llm_provider) if llm_available() else None,
     }
+
+
+@app.get("/personas")
+def personas() -> dict:
+    return {"personas": list_personas()}
 
 
 @app.post("/query", response_model=QueryResponse)
@@ -111,7 +145,7 @@ def query(body: QueryRequest) -> QueryResponse:
     except FileNotFoundError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-    result = answer_question(body.query, hits)
+    result = answer_question(body.query, hits, persona_id=body.persona)
     provider = resolve_provider()
     citations = []
     if not result["refused"]:
@@ -123,8 +157,11 @@ def query(body: QueryRequest) -> QueryResponse:
         answer_mode=result["answer_mode"],
         embedding_provider=provider,
         embedding_model=embedding_model_name(provider),
+        llm_provider=result.get("llm_provider"),
         llm_model=result["llm_model"],
         citations=citations,
+        action_checklist=result.get("action_checklist"),
+        citation_verification=result.get("citation_verification"),
         chunks=[
             ChunkResponse(
                 paragraph=hit.chunk.paragraph,
